@@ -15,7 +15,7 @@ const apiKeys = [
 
 const getGeminiAPIResponse = async (message) => {
 
-  // First loop -> API Keys
+
   for (let keyIndex = 0; keyIndex < apiKeys.length; keyIndex++) {
 
     const apiKey = apiKeys[keyIndex];
@@ -106,8 +106,6 @@ const getGeminiAPIResponse = async (message) => {
     );
   }
 
-  // If execution reaches here,
-  // ALL models + ALL API keys failed
 
   throw new Error(
     "All Gemini API keys and models failed"
