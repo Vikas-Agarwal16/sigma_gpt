@@ -1,35 +1,302 @@
-.chats{
+/* ==========================================
+   CHAT CONTAINER
+========================================== */
 
-max-width: 700px;
-overflow-y:scroll ;
-padding: 8rem;
-
-
+.chats {
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 2rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+  box-sizing: border-box;
 }
 
-.userDiv{
-display: flex;
-justify-content: flex-end;
+/* ==========================================
+   NEW CHAT WELCOME
+========================================== */
+
+.newChatWelcome {
+  text-align: center;
+  margin: 60px auto;
+  color: #d1d5db;
 }
 
-.gptDiv{
-text-align: left;
-font-size: 0.9rem;
+.newChatWelcome h1 {
+  font-size: 2rem;
+  margin-bottom: 12px;
 }
 
-.userMessage{
-background-color: #323232;
-padding: 10px 20px;
-border-radius: 14px;
-margin-left: 15rem;
-max-width: 500px;
-width: fit-content;
+.newChatWelcome p {
+  color: #9ca3af;
+  font-size: 1rem;
 }
 
-.hljs{
-    border-radius: 14px !important;
+/* ==========================================
+   USER MESSAGE
+========================================== */
+
+.userDiv {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 18px;
 }
 
-.pre{
-   white-space: pre-wrap;
+.userMessage {
+  background: #323232;
+  color: white;
+  padding: 12px 18px;
+  border-radius: 16px;
+  max-width: 80%;
+  line-height: 1.6;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+/* ==========================================
+   GPT MESSAGE
+========================================== */
+
+.gptDiv {
+  display: flex;
+  justify-content: flex-start;
+  margin-bottom: 18px;
+}
+
+.gptDiv > div,
+.gptDiv p,
+.gptDiv ul,
+.gptDiv ol,
+.gptDiv pre,
+.gptDiv blockquote {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* ==========================================
+   MARKDOWN WRAPPER
+========================================== */
+
+.markdownWrapper {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+/* ==========================================
+   HEADINGS
+========================================== */
+
+.markdownWrapper h1,
+.markdownWrapper h2,
+.markdownWrapper h3,
+.markdownWrapper h4,
+.markdownWrapper h5,
+.markdownWrapper h6 {
+  margin: 20px 0 12px;
+  line-height: 1.4;
+}
+
+/* ==========================================
+   PARAGRAPHS
+========================================== */
+
+.markdownWrapper p {
+  margin: 10px 0;
+  line-height: 1.8;
+}
+
+/* ==========================================
+   LISTS
+========================================== */
+
+.markdownWrapper ul,
+.markdownWrapper ol {
+  padding-left: 24px;
+  margin: 12px 0;
+}
+
+.markdownWrapper li {
+  margin: 8px 0;
+  line-height: 1.7;
+}
+
+/* ==========================================
+   TABLES
+========================================== */
+
+.markdownWrapper table {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: 18px 0;
+}
+
+.markdownWrapper thead {
+  background: #222;
+}
+
+.markdownWrapper th,
+.markdownWrapper td {
+  border: 1px solid #444;
+  padding: 12px 16px;
+  text-align: left;
+  white-space: nowrap;
+  min-width: 170px;
+}
+
+.markdownWrapper th {
+  color: white;
+  font-weight: 600;
+}
+
+/* ==========================================
+   CODE
+========================================== */
+
+.markdownWrapper pre {
+  overflow-x: auto;
+  border-radius: 12px;
+  padding: 14px;
+  white-space: pre;
+}
+
+.markdownWrapper code {
+  word-break: normal;
+}
+
+/* ==========================================
+   BLOCKQUOTE
+========================================== */
+
+.markdownWrapper blockquote {
+  border-left: 4px solid #555;
+  padding-left: 16px;
+  margin: 16px 0;
+  color: #bdbdbd;
+}
+
+/* ==========================================
+   IMAGES
+========================================== */
+
+.markdownWrapper img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
+
+/* ==========================================
+   LINKS
+========================================== */
+
+.markdownWrapper a {
+  color: #4aa3ff;
+  overflow-wrap: anywhere;
+}
+
+/* ==========================================
+   HORIZONTAL RULE
+========================================== */
+
+.markdownWrapper hr {
+  border: none;
+  border-top: 1px solid #444;
+  margin: 24px 0;
+}
+
+/* ==========================================
+   TABLET
+========================================== */
+
+@media (max-width: 768px) {
+  .chats {
+    padding: 16px;
+  }
+
+  .userMessage {
+    max-width: 90%;
+    font-size: 15px;
+  }
+
+  .gptDiv {
+    font-size: 15px;
+  }
+
+  .markdownWrapper table {
+    font-size: 14px;
+  }
+
+  .markdownWrapper th,
+  .markdownWrapper td {
+    min-width: 150px;
+    padding: 10px 12px;
+  }
+
+  .newChatWelcome h1 {
+    font-size: 1.7rem;
+  }
+}
+
+/* ==========================================
+   MOBILE
+========================================== */
+
+@media (max-width: 480px) {
+  .chats {
+    padding: 12px;
+  }
+
+  .userMessage {
+    max-width: 95%;
+    padding: 10px 14px;
+    font-size: 14px;
+  }
+
+  .gptDiv {
+    font-size: 14px;
+  }
+
+  .markdownWrapper h1 {
+    font-size: 1.5rem;
+  }
+
+  .markdownWrapper h2 {
+    font-size: 1.3rem;
+  }
+
+  .markdownWrapper h3 {
+    font-size: 1.15rem;
+  }
+
+  .markdownWrapper table {
+    font-size: 13px;
+  }
+
+  .markdownWrapper th,
+  .markdownWrapper td {
+    min-width: 140px;
+    padding: 10px;
+  }
+
+  .markdownWrapper pre {
+    font-size: 13px;
+  }
+
+  .newChatWelcome {
+    margin: 40px auto;
+  }
+
+  .newChatWelcome h1 {
+    font-size: 1.5rem;
+  }
+
+  .newChatWelcome p {
+    font-size: 0.9rem;
+  }
 }

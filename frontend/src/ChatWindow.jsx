@@ -1,112 +1,33 @@
-// import React, { useContext, useState, useEffect } from "react";
-// import "./ChatWindow.css";
-// import Chat from "./Chat.jsx";
-// import MyContext from "./MyContext.jsx";
-// import { ScaleLoader } from "react-spinners";
-
-// export default function ChatWindow() {
-//   const {
-//     prompt,
-//     setPrompt,
-//     reply,
-//     setReply,
-//     currThreadId,
-//     prevChats,
-//     setPrevChats,
-//     setNewChat,
-//   } = useContext(MyContext);
-//   const [loading, setLoading] = useState(false);
-//   const getReply = async () => {
-//     setLoading(true);
-//     setNewChat(false);
-//     console.log("message", prompt, "threadId", currThreadId);
-//     const options = {
-//       method: "POST",
-//       headers: {
-//         "Content-Type": "application/json",
-//       },
-//       body: JSON.stringify({
-//         message: prompt,
-//         threadId: currThreadId,
-//       }),
-//     };
-//     try {
-//       const response = await fetch("http://localhost:8080/api/chat", options);
-//       const res = await response.json();
-
-//       setReply(res.reply);
-//     } catch (err) {
-//       console.log(err);
-//     }
-//     setLoading(false);
-//   };
-
-//   //Append new chat to prevChats
-//   useEffect(() => {
-//     if (prompt && reply) {
-//       setPrevChats((prevChats) => [
-//         ...prevChats,
-//         {
-//           role: "user",
-//           content: prompt,
-//         },
-//         {
-//           role: "assistant",
-//           content: reply,
-//         },
-//       ]);
-//     }
-//     setPrompt("");
-//   }, [reply]);
-
-//   return (
-//     <>
-//       <div className="chatWindow">
-//         <div className="navbar">
-//           <span>
-//             SigmaGPT <i className="fa-solid fa-chevron-down"></i>
-//           </span>
-//           <div className="userIconDiv">
-//             <span className="userIcon">
-//               {" "}
-//               <i className="fa-solid fa-user"></i>
-//             </span>
-//           </div>
-//         </div>
-//         <Chat></Chat>
-
-//         <ScaleLoader color="#fff" loading={loading}></ScaleLoader>
-
-//         <div className="chatInput">
-//           <div className="userInput">
-//             <input
-//               placeholder="Ask anything"
-//               value={prompt}
-//               onChange={(e) => setPrompt(e.target.value)}
-//               onKeyDown={(e) => (e.key === "Enter" ? getReply() : "")}
-//             />
-
-//             <div id="submit" onClick={getReply}>
-//               <i className="fa-solid fa-paper-plane"></i>
-//             </div>
-//           </div>
-
-//           <p className="info">
-//             SigmaGPT can make mistakes. Check important info.
-//           </p>
-//         </div>
-//       </div>
-//     </>
-//   );
-// }
-
 import React, { useContext, useState } from "react";
 import "./ChatWindow.css";
+
 import Chat from "./Chat.jsx";
 import MyContext from "./MyContext.jsx";
-import { ScaleLoader } from "react-spinners";
+import AuthContext from "./context/AuthContext.jsx";
+import useTextToSpeech from "./hooks/useTextToSpeech.js";
 
-export default function ChatWindow() {
+// Voice Recognition Hook
+import useSpeechRecognition from "./hooks/useSpeechRecognition.js";
+
+import { ScaleLoader } from "react-spinners";
+import { useNavigate } from "react-router-dom";
+
+import { sendAuthenticatedMessage, sendGuestMessage } from "./api/chatApi.js";
+
+export default function ChatWindow({
+  sidebarOpen,
+  setSidebarOpen,
+}) {
+  // ==================================
+  // AUTH CONTEXT
+  // ==================================
+
+  const { isLoggedIn, token, user, logout } = useContext(AuthContext);
+
+  // ==================================
+  // MAIN CHAT CONTEXT
+  // ==================================
+
   const {
     prompt,
     setPrompt,
@@ -117,12 +38,44 @@ export default function ChatWindow() {
     setAllThreads,
   } = useContext(MyContext);
 
+  // ==================================
+  // NAVIGATION
+  // ==================================
+
+  const navigate = useNavigate();
+
+  // ==================================
+  // VOICE INPUT
+  // ==================================
+
+  // Important:
+  // setPrompt must exist before
+  // passing it to this hook
+
+  const { isListening, startListening, stopListening } =
+    useSpeechRecognition(setPrompt);
+
+  const { isSpeaking, speak, stopSpeaking } = useTextToSpeech();
+
+  // ==================================
+  // STATES
+  // ==================================
+
+  // Loading state
   const [loading, setLoading] = useState(false);
+
+  // Profile dropdown state
   const [showProfileMenu, setShowProfileMenu] = useState(false);
 
+  // ==================================
+  // GET AI RESPONSE
+  // ==================================
+
   const getReply = async () => {
-    // Don't send empty message
-    if (!prompt.trim()) return;
+    // Don't send empty messages
+    if (!prompt.trim()) {
+      return;
+    }
 
     // Store prompt before clearing input
     const currentPrompt = prompt;
@@ -130,71 +83,107 @@ export default function ChatWindow() {
     // Clear input immediately
     setPrompt("");
 
+    // Start loading
     setLoading(true);
+
+    // Remove "Start New Chat" screen
     setNewChat(false);
 
-    console.log("message:", currentPrompt, "threadId:", currThreadId);
-
-    const options = {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        message: currentPrompt,
-        threadId: currThreadId,
-      }),
-    };
+    console.log(
+      "Message:",
+      currentPrompt,
+      "Thread ID:",
+      currThreadId,
+      "Logged In:",
+      isLoggedIn,
+    );
 
     try {
-      const response = await fetch("http://localhost:8080/api/chat", options);
+      let res;
 
-      const res = await response.json();
+      // ==================================
+      // LOGGED-IN USER
+      // ==================================
 
-      // Check API error
-      if (!response.ok) {
-        throw new Error(res.error || "Failed to get response");
+      if (isLoggedIn) {
+        // Protected API
+        // JWT is sent
+        // Conversation saved in MongoDB
+
+        res = await sendAuthenticatedMessage(
+          currentPrompt,
+          currThreadId,
+          token,
+        );
       }
 
-      // Store latest Gemini reply
-      // Used by Chat.jsx for typing animation
+      // ==================================
+      // GUEST USER
+      // ==================================
+      else {
+        // Guest API
+        // No JWT
+        // Conversation not saved
+
+        res = await sendGuestMessage(currentPrompt);
+      }
+
+      // ==================================
+      // STORE LATEST AI RESPONSE
+      // ==================================
+
       setReply(res.reply);
 
-      // Add user message + AI response
-      // to current conversation
+      speak(res.reply);
+      // ==================================
+      // UPDATE CURRENT CHAT UI
+      // ==================================
+
       setPrevChats((prev) => [
         ...prev,
+
         {
           role: "user",
           content: currentPrompt,
         },
+
         {
           role: "assistant",
           content: res.reply,
         },
       ]);
 
-      // Update sidebar history
-      setAllThreads((prev) => {
-        // Check if thread already exists
-        const threadExists = prev.some(
-          (thread) => thread.threadId === currThreadId,
-        );
+      // ==================================
+      // UPDATE SIDEBAR
+      // ONLY LOGGED-IN USERS
+      // ==================================
 
-        // If already exists, don't add again
-        if (threadExists) {
-          return prev;
-        }
+      if (isLoggedIn) {
+        setAllThreads((prev) => {
+          // Check if thread already exists
+          const threadExists = prev.some(
+            (thread) => thread.threadId === currThreadId,
+          );
 
-        // Add new conversation to sidebar
-        return [
-          {
-            threadId: currThreadId,
-            title: currentPrompt,
-          },
-          ...prev,
-        ];
-      });
+          // Don't create duplicate
+          if (threadExists) {
+            return prev;
+          }
+
+          // Add new thread
+          // to top of sidebar
+
+          return [
+            {
+              threadId: currThreadId,
+
+              title: currentPrompt,
+            },
+
+            ...prev,
+          ];
+        });
+      }
     } catch (err) {
       console.error("Chat API Error:", err);
     } finally {
@@ -202,77 +191,261 @@ export default function ChatWindow() {
     }
   };
 
+  // ==================================
+  // LOGOUT
+  // ==================================
+
+  const handleLogout = () => {
+    // Remove authentication
+    logout();
+
+    // Clear current conversation
+    setPrevChats([]);
+
+    // Clear sidebar
+    setAllThreads([]);
+
+    // Clear latest AI reply
+    setReply(null);
+
+    // Clear input
+    setPrompt("");
+
+    // Return to new chat state
+    setNewChat(true);
+
+    // Close profile menu
+    setShowProfileMenu(false);
+
+    // Navigate to main page
+    navigate("/");
+  };
+
+  // ==================================
+  // UI
+  // ==================================
+
   return (
     <>
       <div className="chatWindow">
-        <div className="navbar">
-          <span>
-            SigmaGPT <i className="fa-solid fa-chevron-down"></i>
-          </span>
+        {/* ==============================
+            NAVBAR
+        ============================== */}
 
-<div className="userIconDiv">
+       <div className="navbar">
 
-  <span
-    className="userIcon"
-    onClick={() => setShowProfileMenu(!showProfileMenu)}
-  >
-    <i className="fa-solid fa-user"></i>
-  </span>
+  <div className="navbarLeft">
 
-  {showProfileMenu && (
-    <div className="profileDropdown">
+    <button
+      className="menuButton"
+      onClick={() => setSidebarOpen(true)}
+    >
+      <i className="fa-solid fa-bars"></i>
+    </button>
 
-      <div className="profileMenuItem">
-        <i className="fa-solid fa-user"></i>
-        <span>Profile</span>
-      </div>
+    <span>
+      SigmaGPT
+      <i className="fa-solid fa-chevron-down"></i>
+    </span>
 
-      <div className="profileMenuItem">
-        <i className="fa-solid fa-gear"></i>
-        <span>Settings</span>
-      </div>
+  </div>
 
-      <div className="profileMenuDivider"></div>
+  <div className="userIconDiv">
+            <span
+              className="userIcon"
+              onClick={() => setShowProfileMenu((prev) => !prev)}
+            >
+              <i className="fa-solid fa-user"></i>
+            </span>
 
-      <div className="profileMenuItem logout">
-        <i className="fa-solid fa-right-from-bracket"></i>
-        <span>Log out</span>
-      </div>
+            {/* ==============================
+                PROFILE DROPDOWN
+            ============================== */}
 
-    </div>
-  )}
+            {showProfileMenu && (
+              <div className="profileDropdown">
+                {/* ==========================
+                    LOGGED-IN USER INFO
+                ========================== */}
 
-</div>
+                {isLoggedIn && (
+                  <>
+                    <div className="profileMenuItem">
+                      <i className="fa-solid fa-user"></i>
+
+                      <span>{user?.name || "User"}</span>
+                    </div>
+
+                    <div className="profileMenuItem">
+                      <i className="fa-solid fa-envelope"></i>
+
+                      <span>{user?.email}</span>
+                    </div>
+
+                    <div className="profileMenuDivider"></div>
+                  </>
+                )}
+
+                {/* ==========================
+                    GUEST OPTIONS
+                ========================== */}
+
+                {!isLoggedIn && (
+                  <>
+                    {/* SIGN UP */}
+
+                    <div
+                      className="profileMenuItem"
+                      onClick={() => {
+                        setShowProfileMenu(false);
+
+                        navigate("/signup");
+                      }}
+                    >
+                      <i className="fa-solid fa-user-plus"></i>
+
+                      <span>Sign up</span>
+                    </div>
+
+                    {/* LOGIN */}
+
+                    <div
+                      className="profileMenuItem"
+                      onClick={() => {
+                        setShowProfileMenu(false);
+
+                        navigate("/login");
+                      }}
+                    >
+                      <i className="fa-solid fa-right-to-bracket"></i>
+
+                      <span>Log in</span>
+                    </div>
+
+                    <div className="profileMenuDivider"></div>
+                  </>
+                )}
+
+                {/* ==========================
+                    SETTINGS
+                ========================== */}
+
+                <div className="profileMenuItem">
+                  <i className="fa-solid fa-gear"></i>
+
+                  <span>Settings</span>
+                </div>
+
+                {/* ==========================
+                    LOGOUT
+                ========================== */}
+
+                {isLoggedIn && (
+                  <div className="profileMenuItem" onClick={handleLogout}>
+                    <i className="fa-solid fa-right-from-bracket"></i>
+
+                    <span>Log out</span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
+
+        {/* ==============================
+            CHAT MESSAGES
+        ============================== */}
 
         <Chat />
 
+        {/* ==============================
+            LOADING
+        ============================== */}
+
         <ScaleLoader color="#fff" loading={loading} />
 
-        <div className="chatInput">
-          <div className="userInput">
-            <input
-              placeholder="Ask anything"
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !loading) {
-                  getReply();
-                }
-              }}
-            />
+        {/* ==============================
+            CHAT INPUT
+        ============================== */}
 
-            <div
-              id="submit"
-              onClick={() => {
-                if (!loading) {
-                  getReply();
-                }
-              }}
-            >
-              <i className="fa-solid fa-paper-plane"></i>
-            </div>
-          </div>
+        <div className="chatInput">
+         <div className="userInput">
+
+  <input
+    placeholder="Ask anything"
+    value={prompt}
+    onChange={(e) =>
+      setPrompt(e.target.value)
+    }
+    onKeyDown={(e) => {
+      if (
+        e.key === "Enter" &&
+        !loading
+      ) {
+        getReply();
+      }
+    }}
+  />
+
+
+  {/* STOP SPEAKING */}
+
+  {isSpeaking && (
+    <div
+      className="stopVoiceButton"
+      onClick={stopSpeaking}
+      title="Stop speaking"
+    >
+      <i className="fa-solid fa-volume-xmark"></i>
+    </div>
+  )}
+
+
+  {/* MICROPHONE */}
+
+  <div
+    className={`voiceButton ${
+      isListening ? "listening" : ""
+    }`}
+    onClick={
+      isListening
+        ? stopListening
+        : startListening
+    }
+    title={
+      isListening
+        ? "Stop listening"
+        : "Voice input"
+    }
+  >
+    <i
+      className={
+        isListening
+          ? "fa-solid fa-microphone-lines"
+          : "fa-solid fa-microphone"
+      }
+    ></i>
+  </div>
+
+
+  {/* SEND */}
+
+  <div
+    id="submit"
+    onClick={() => {
+      if (!loading) {
+        getReply();
+      }
+    }}
+  >
+    <i className="fa-solid fa-paper-plane"></i>
+  </div>
+
+</div>
+
+          {/* ==============================
+              DISCLAIMER
+          ============================== */}
 
           <p className="info">
             SigmaGPT can make mistakes. Check important info.

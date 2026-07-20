@@ -1,10 +1,31 @@
-import React, { useEffect } from "react";
+import React, { useContext, useEffect } from "react";
 import "./Sidebar.css";
-import { useContext } from "react";
+
 import MyContext from "./MyContext";
+import AuthContext from "./context/AuthContext.jsx";
+import logo from "./assets/logo.png";
 import { v1 as uuidv1 } from "uuid";
 
-export default function Sidebar() {
+import {
+  getUserThreads,
+  getUserThreadById,
+  deleteUserThread,
+} from "./api/threadApi.js";
+
+export default function Sidebar({
+  sidebarOpen,
+  setSidebarOpen,
+}) {
+  // ==============================
+  // AUTH CONTEXT
+  // ==============================
+
+  const { isLoggedIn, token } = useContext(AuthContext);
+
+  // ==============================
+  // CHAT CONTEXT
+  // ==============================
+
   const {
     allThreads,
     setAllThreads,
@@ -16,24 +37,34 @@ export default function Sidebar() {
     setReply,
   } = useContext(MyContext);
 
-  const getAllThreads = async () => {
-    try {
-      const response = await fetch("http://localhost:8080/api/thread");
-      const res = await response.json();
-      const filteredData = res.map((thread) => ({
-        threadId: thread.threadId,
-        title: thread.title,
-      }));
-
-      setAllThreads(filteredData);
-    } catch (err) {
-      console.log(err);
-    }
-  };
+  // ==============================
+  // LOAD USER CHAT HISTORY
+  // ==============================
 
   useEffect(() => {
-    getAllThreads();
-  }, [currThreadId]);
+    const loadThreads = async () => {
+      if (!isLoggedIn) {
+        setAllThreads([]);
+        return;
+      }
+
+      try {
+        const threads = await getUserThreads(token);
+        setAllThreads(threads);
+      } catch (err) {
+        console.error(
+          "Failed to load user conversations:",
+          err
+        );
+      }
+    };
+
+    loadThreads();
+  }, [isLoggedIn, token, setAllThreads]);
+
+  // ==============================
+  // CREATE NEW CHAT
+  // ==============================
 
   const createNewChat = () => {
     setNewChat(true);
@@ -41,117 +72,156 @@ export default function Sidebar() {
     setReply(null);
     setCurrThreadId(uuidv1());
     setPrevChats([]);
+
+    // Close sidebar on mobile
+    setSidebarOpen(false);
   };
 
-  // const changeThread = async (newThreadId) => {
-  //   setCurrThreadId(newThreadId);
-
-  //   try {
-  //     const response = await fetch(
-  //       `http://localhost:8080/api/thread/${newThreadId}`,
-  //     );
-  //     const res = await response.json();
-  //     console.log(res);
-  //     setPrevChats(res);
-  //     setNewChat(false);
-  //   } catch (err) {
-  //     console.log(err);
-  //   }
-  // };
+  // ==============================
+  // OPEN EXISTING CHAT
+  // ==============================
 
   const changeThread = async (newThreadId) => {
-    setCurrThreadId(newThreadId);
+    if (!isLoggedIn) return;
 
-    // Clear previous latest reply
+    setCurrThreadId(newThreadId);
     setReply(null);
 
     try {
-      const response = await fetch(
-        `http://localhost:8080/api/thread/${newThreadId}`,
+      const messages = await getUserThreadById(
+        newThreadId,
+        token
       );
 
-      const res = await response.json();
+      console.log(
+        "Loaded conversation:",
+        messages
+      );
 
-      if (!response.ok) {
-        throw new Error("Failed to load thread");
-      }
-
-      console.log(res);
-
-      setPrevChats(res);
-
+      setPrevChats(messages);
       setNewChat(false);
+
+      // Close sidebar on mobile
+      setSidebarOpen(false);
+
     } catch (err) {
-      console.error("Error loading thread:", err);
+      console.error(
+        "Error loading conversation:",
+        err
+      );
     }
   };
 
-  const deleteThread = async (threadId) => {
+  // ==============================
+  // DELETE THREAD
+  // ==============================
+
+  const handleDeleteThread = async (threadId) => {
+    if (!isLoggedIn) return;
+
     try {
-      const response = await fetch(
-        `http://localhost:8080/api/thread/${threadId}`,
-        { method: "DELETE" },
+      await deleteUserThread(
+        threadId,
+        token
       );
-      const res = await response.json();
-      console.log(res);
 
       setAllThreads((prev) =>
-        prev.filter((thread) => thread.threadId !== threadId),
+        prev.filter(
+          (thread) =>
+            thread.threadId !== threadId
+        )
       );
 
       if (threadId === currThreadId) {
         createNewChat();
       }
+
     } catch (err) {
-      console.log(err);
+      console.error(
+        "Failed to delete conversation:",
+        err
+      );
     }
   };
 
+  // ==============================
+  // UI
+  // ==============================
+
   return (
-    <section className="sidebar">
-      {/* {new chat button} */}
-      <button className="button" onClick={createNewChat}>
-        <img src="src/assets/logo.avif" alt="GPT logo" className="logo"></img>
-        <span>
-          {" "}
-          <i className="fa-solid fa-pen-to-square"></i>
-        </span>
-      </button>
+    <>
+      {sidebarOpen && (
+        <div
+          className="sidebarOverlay"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
 
-      {/* {history} */}
-      <ul className="history">
-     {allThreads?.map((thread) => (
+      <section
+        className={`sidebar ${
+          sidebarOpen ? "open" : ""
+        }`}
+      >
 
-  <li
-    key={thread.threadId}
-    onClick={() =>
-      changeThread(thread.threadId)
-    }
-  >
+        {/* ==========================
+            NEW CHAT
+        ========================== */}
 
-    {thread.title}
+        <button
+          className="button"
+          onClick={createNewChat}
+        >
+          <img
+            src={logo}
+            alt="GPT logo"
+            className="logo"
+          />
 
-    <i
-      className="fa-solid fa-trash"
-      onClick={(e) => {
+          <span>
+            <i className="fa-solid fa-pen-to-square"></i>
+          </span>
+        </button>
 
-        e.stopPropagation();
+        {/* ==========================
+            HISTORY
+        ========================== */}
 
-        deleteThread(
-          thread.threadId
-        );
+        <ul className="history">
+          {isLoggedIn &&
+            allThreads?.map((thread) => (
+              <li
+                key={thread.threadId}
+                onClick={() =>
+                  changeThread(thread.threadId)
+                }
+              >
+                {thread.title}
 
-      }}
-    ></i>
+                <i
+                  className="fa-solid fa-trash"
+                  onClick={(e) => {
+                    e.stopPropagation();
 
-  </li>
+                    handleDeleteThread(
+                      thread.threadId
+                    );
+                  }}
+                ></i>
+              </li>
+            ))}
+        </ul>
 
-))}
-      </ul>
-      {/* {sign} */}
-      <div className="sign">
-        <p>By Team - The Ascenders &hearts;</p>
-      </div>
-    </section>
+        {/* ==========================
+            FOOTER
+        ========================== */}
+
+        <div className="sign">
+          <p>
+            By Team - The Ascenders ♥
+          </p>
+        </div>
+
+      </section>
+    </>
   );
 }
